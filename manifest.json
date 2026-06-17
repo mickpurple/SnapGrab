@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "SnapGrab",
+  "version": "1.0.0",
+  "description": "Quickly download images from the web",
+  "permissions": ["contextMenus", "downloads", "storage"],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "/images/icon.png"
+  }
+}

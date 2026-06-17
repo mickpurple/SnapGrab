@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>SnapGrab Settings</title>
+    <style>
+      body {
+        font-family: "Arial", sans-serif;
+        margin: 20px;
+        background-color: #f4f4f4;
+        color: #333;
+        width: 300px;
+      }
+      h3 {
+        text-align: center;
+        color: #4caf50;
+      }
+
+      #folder, #prefix {
+        width: 280px;
+        padding: 10px;
+        margin: 10px 0;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      }
+      #save {
+        width: 100%;
+        padding: 10px;
+        background-color: #4caf50;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      #save:hover {
+        background-color: #45a049;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>Snapgrab Settings</h3>
+    <label for="folder">Folder Name:</label>
+    <input type="text" id="folder" placeholder="Enter folder name" />
+
+    <br />
+    <label for="prefix">File Name Prefix:</label>
+    <input type="text" id="prefix" placeholder="Enter file prefix" />
+
+
+    <button id="save">Save</button>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
