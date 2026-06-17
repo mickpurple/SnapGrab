@@ -2,7 +2,7 @@
 chrome.storage.sync.get(
   {
     downloadFolder: "SnapGrabbed",
-    filePrefix: "sg_",
+    filePrefix: "sg",
   },
   (data) => {
     document.getElementById("folder").value = data.downloadFolder;
@@ -16,6 +16,6 @@ document.getElementById("save").addEventListener("click", () => {
   let prefix = document.getElementById("prefix").value;
 
   chrome.storage.sync.set({ downloadFolder: folder, filePrefix: prefix }, () => {
-    console.log("settings saved.");
+    document.getElementById("status").textContent = "Settings saved.";
   });
 });

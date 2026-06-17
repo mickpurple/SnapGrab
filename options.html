@@ -36,13 +36,22 @@
             button:hover {
                 background-color: #218838;
             }
+            #status {
+                color: #166534;
+                font-size: 13px;
+                margin-top: 12px;
+                min-height: 18px;
+            }
         </style>
     </head>
     <body>
         <h1>Download Folder Settings</h1>
         <label for="folder">Download Folder Name (within Downloads):</label>
         <input type="text" id="folder" placeholder="SnapGrabbed">
+        <label for="prefix">File Name Prefix:</label>
+        <input type="text" id="prefix" placeholder="sg">
         <button id="save">Save</button>
+        <div id="status" role="status"></div>
 
         <script src="options.js"></script>
     </body>

@@ -4,12 +4,19 @@
   "version": "1.0.0",
   "description": "Quickly download images from the web",
   "permissions": ["contextMenus", "downloads", "storage"],
+  "host_permissions": ["<all_urls>"],
 
   "background": {
     "service_worker": "background.js"
   },
+  "icons": {
+    "16": "/images/icon-v2.png",
+    "32": "/images/icon-v2.png",
+    "48": "/images/icon-v2.png",
+    "128": "/images/icon-v2.png"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": "/images/icon.png"
+    "default_icon": "/images/icon-v2.png"
   }
 }

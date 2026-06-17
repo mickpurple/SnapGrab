@@ -1,13 +1,26 @@
-// Load the current folder setting on popup open
-chrome.storage.sync.get({ downloadFolder: "SnapGrabbed", filePrefix: "sg" }, (data) => {
-    document.getElementById("folder").value = data.downloadFolder;
-    document.getElementById("prefix").value = data.filePrefix;
+const DEFAULT_SETTINGS = {
+  downloadFolder: "SnapGrabbed",
+  filePrefix: "sg",
+};
+
+const folderInput = document.getElementById("folder");
+const prefixInput = document.getElementById("prefix");
+const statusText = document.getElementById("status");
+
+chrome.storage.sync.get(DEFAULT_SETTINGS, (data) => {
+  folderInput.value = data.downloadFolder;
+  prefixInput.value = data.filePrefix;
+});
+
+document.getElementById("save").addEventListener("click", () => {
+  const folder = folderInput.value.trim() || DEFAULT_SETTINGS.downloadFolder;
+  const prefix = prefixInput.value.trim() || DEFAULT_SETTINGS.filePrefix;
+
+  chrome.storage.sync.set({ downloadFolder: folder, filePrefix: prefix }, () => {
+    statusText.textContent = "Settings saved.";
   });
-  
-  // Save the new folder setting when the user clicks the button
-  document.getElementById("save").addEventListener("click", () => {
-    let folder = document.getElementById("folder").value;
-    let prefix = document.getElementById("prefix").value;
-    chrome.storage.sync.set({ downloadFolder: folder, filePrefix: prefix }, () => {});
-  });
-  
+});
+
+document.getElementById("openGallery").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("gallery.html") });
+});
