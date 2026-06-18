@@ -195,6 +195,7 @@
         display: grid;
         place-items: center;
         overflow: hidden;
+        position: relative;
         width: min(100%, var(--preview-width, 100%));
         height: min(100%, var(--preview-height, 100%));
         background:
@@ -212,12 +213,27 @@
       }
 
       .thumb img {
-        display: none;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        position: absolute;
+        width: 1px;
       }
 
       .preview-canvas {
         width: 100%;
         height: 100%;
+      }
+
+      .preview-canvas[hidden] {
+        display: none;
+      }
+
+      .preview-frame.preview-fallback img {
+        height: 100%;
+        opacity: 1;
+        position: static;
+        width: 100%;
       }
 
       .card-body {

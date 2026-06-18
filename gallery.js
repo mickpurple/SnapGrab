@@ -26,6 +26,7 @@ const state = {
   activeImageId: null,
   syncingControls: false,
   saveTimer: null,
+  isSyncingFromStorage: false,
 };
 
 const grid = document.getElementById("imageGrid");
@@ -217,14 +218,13 @@ function render() {
     frame.className = "preview-frame";
 
     const img = document.createElement("img");
-    img.src = image.url;
     img.alt = image.pageTitle || "Marked image";
-    img.loading = "lazy";
+    img.loading = "eager";
 
     const canvas = document.createElement("canvas");
     canvas.className = "preview-canvas";
 
-    img.addEventListener("load", () => {
+    const handleImageLoad = () => {
       const hadDimensions = state.dimensions.has(image.id);
       state.dimensions.set(image.id, {
         width: img.naturalWidth,
@@ -238,7 +238,16 @@ function render() {
 
       applyPreviewToCard(image);
       updateSummary();
+    };
+
+    img.addEventListener("load", handleImageLoad);
+    img.addEventListener("error", () => {
+      const metaNode = card.querySelector(".meta");
+      if (metaNode) {
+        metaNode.textContent = "Could not load preview";
+      }
     });
+    img.src = image.url;
     frame.append(img, canvas);
     thumb.appendChild(frame);
 
@@ -288,6 +297,10 @@ function render() {
     card.append(thumb, body);
     grid.appendChild(card);
     applyPreviewToCard(image);
+
+    if (img.complete && img.naturalWidth) {
+      handleImageLoad();
+    }
   });
 
   syncControlsToActiveImage();
@@ -424,7 +437,23 @@ function applyPreviewToCard(image) {
   }
 
   if (img?.complete && img.naturalWidth && canvas) {
-    renderPreviewCanvas(img, canvas, edits);
+    try {
+      renderPreviewCanvas(img, canvas, edits);
+      canvas.hidden = false;
+      frame?.classList.remove("preview-fallback");
+    } catch (error) {
+      console.error("Failed to render live preview:", error);
+      canvas.hidden = true;
+      frame?.classList.add("preview-fallback");
+      img.style.objectFit = edits.fitMode === "stretch" ? "fill" : edits.fitMode;
+      img.style.filter = [
+        `brightness(${edits.brightness}%)`,
+        `contrast(${edits.contrast}%)`,
+        `saturate(${edits.saturation}%)`,
+        `grayscale(${edits.grayscale}%)`,
+      ].join(" ");
+      img.style.transform = `rotate(${edits.rotate}deg) scale(${edits.flipH ? -1 : 1}, ${edits.flipV ? -1 : 1})`;
+    }
   }
 
   if (meta) meta.textContent = formatMeta(image);
@@ -469,17 +498,21 @@ function renderPreviewCanvas(source, canvas, options) {
 
 async function loadImages() {
   const data = await storageGet("local", { [MARKED_IMAGES_KEY]: [] });
+  state.isSyncingFromStorage = true;
   state.images = data[MARKED_IMAGES_KEY].map((image) => ({
     ...image,
     edits: normalizeEditOptions(image.edits),
   }));
   state.selected = new Set(state.images.map((image) => image.id));
   state.activeImageId = state.images[0]?.id || null;
+  state.isSyncingFromStorage = false;
   render();
 }
 
 async function saveImages() {
+  state.isSyncingFromStorage = true;
   await storageSet("local", { [MARKED_IMAGES_KEY]: state.images });
+  state.isSyncingFromStorage = false;
 }
 
 function queueSaveImages() {
@@ -692,6 +725,14 @@ function bindControls() {
   });
   document.getElementById("removeSelected").addEventListener("click", () => {
     removeImages([...state.selected]);
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local" || !changes[MARKED_IMAGES_KEY] || state.isSyncingFromStorage) {
+      return;
+    }
+
+    loadImages();
   });
 }
 
