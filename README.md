@@ -2,105 +2,129 @@
 
 SnapGrab is a Chrome extension for collecting images from the web, editing them in one place, and downloading the final versions in bulk.
 
-Right-click an image, save it immediately, or add it to your marked list. The marked images page lets you review everything you saved, filter the list, adjust each image independently, preview edits live, and download the selected results.
+Right-click any image and choose **SnapGrab** to add it to your marked list. Open the marked images page to review everything you saved, filter the list, adjust each image independently, preview edits live, and download the selected results.
 
 ## Features
 
-- Right-click image menu with two SnapGrab actions:
-  - Download image
-  - Add to marked list
+- Right-click **SnapGrab** on any image to add it to the marked list (toolbar badge shows the count)
 - Dedicated marked-images workspace
-- Per-image edit settings
-- Live preview before download
+- Per-image edit settings (saved with the list)
+- Live preview before download (scaled for speed; export is full resolution)
 - Batch download for selected images
-- Basic filters for search, orientation, minimum width, and minimum height
-- Resize controls with contain, cover, and stretch fit modes
+- **WASM compression** on download: MozJPEG, libwebp, OxiPNG (via [jSquash](https://github.com/jamsinclair/jSquash))
+- Optional **TinyPNG** post-compress (API key in Settings)
+- Filters: search, tags, orientation, minimum width/height, sort
+- Resize with contain, cover, and stretch fit modes
 - Rotate and flip controls
 - Brightness, contrast, saturation, and grayscale adjustments
-- Export as JPEG, PNG, or WebP
-- Custom download folder and filename prefix
+- Export as JPEG, PNG, or WebP with a quality slider (hidden for PNG)
+- Download original (source file, no re-encode) or copy image URL
+- Open the source page from each card
+- Custom download folder
+- Per-image file names (optional; default auto-generated names otherwise)
+- Dark mode follows system preference
+- Keyboard: arrow keys move selection, Delete removes
+
+Local compression runs on your device. TinyPNG only runs if you enable it and provide an API key.
 
 ## Install Locally
 
 1. Clone or download this repository.
-2. Open Chrome and go to `chrome://extensions`.
-3. Enable `Developer mode`.
-4. Click `Load unpacked`.
-5. Select this project folder.
+2. If `vendor/` is missing, run `npm install` (copies WASM codecs into `vendor/`).
+3. Open Chrome and go to `chrome://extensions`.
+4. Enable **Developer mode**.
+5. Click **Load unpacked**.
+6. Select this project folder.
 
-After loading the extension, right-click any image on a webpage and choose `SnapGrab`.
+After loading the extension, right-click any image on a webpage and choose **SnapGrab**.
 
 ## Usage
 
-### Download One Image
+### Mark Images
 
-Right-click an image and choose `SnapGrab` > `Download image`.
+Right-click an image and choose **SnapGrab**.
 
-SnapGrab saves the image into the configured folder inside your browser downloads directory.
-
-### Mark Images For Later
-
-Right-click an image and choose `SnapGrab` > `Add to marked list`.
-
-Open the extension popup and click `Open marked images` to view the gallery page.
+A badge on the extension icon shows how many images are marked. Open the extension popup for the count and **Open marked images**.
 
 ### Edit And Batch Download
 
 On the marked-images page:
 
 1. Select the image you want to edit.
-2. Use the right-side controls to adjust resize, fit mode, orientation, color, format, and quality.
-3. Repeat for any other images.
-4. Select the images you want to export.
-5. Click `Download selected`.
+2. Optionally set a **File name** for that image (leave blank for the default).
+3. Use the right-side controls for resize, orientation, and color.
+4. Under **Export**, choose **Format** and **Quality**.
+5. Click **Download selected**.
 
-Each image keeps its own edit settings, so you can export different images with different dimensions, formats, and effects.
+Each download is re-encoded with local WASM codecs. Use **Download original** on a single image if you need the source file unchanged.
+
+### TinyPNG (optional)
+
+1. Open **Options** (extension icon → Options, or popup → All settings).
+2. Enable **Further compress with TinyPNG**.
+3. Paste your API key from [tinypng.com/developers](https://tinypng.com/developers).
+4. Save.
+
+When enabled, each export is encoded locally first, then uploaded to TinyPNG for an extra pass. The API key stays in `chrome.storage.local` on this device only.
+
+### Settings
+
+- **Popup**: quick download folder setting and gallery launcher
+- **Options page**: folder + TinyPNG
+
+Downloads are saved under your browser Downloads directory in the configured folder.
 
 ## Permissions
 
-SnapGrab uses these Chrome extension permissions:
+| Permission | Why |
+| --- | --- |
+| `contextMenus` | Adds SnapGrab to the image right-click menu |
+| `downloads` | Saves original or edited images |
+| `storage` | Stores settings (sync) and marked list / API key (local) |
+| `notifications` | Brief confirmation when an image is marked |
+| `host_permissions: <all_urls>` | Gallery fetch for previews and edited exports |
+| `host_permissions: https://api.tinify.com/*` | Optional TinyPNG API |
 
-- `contextMenus`: adds SnapGrab actions to the right-click image menu.
-- `downloads`: downloads original or edited images.
-- `storage`: stores settings and the marked image list locally in Chrome.
-- `host_permissions: <all_urls>`: lets the marked-images page fetch image URLs so previews and edited downloads can be generated.
-
-SnapGrab does not use a remote backend and does not add analytics or tracking.
+Marked list is capped at **500** images (newest kept).
 
 ## Project Structure
 
 ```text
 .
-├── background.js       # Context menu actions and direct downloads
-├── gallery.html        # Marked-images workspace UI
-├── gallery.js          # Gallery state, filters, previews, edits, and batch export
-├── manifest.json       # Chrome extension manifest
-├── options.html        # Extension options page
-├── options.js          # Options page settings logic
-├── popup.html          # Extension popup
-├── popup.js            # Popup settings and gallery launcher
-└── images/
-    ├── icon-v2.png     # Extension icon used by Chrome
-    └── icon-v2.svg     # Editable logo source
+├── background.js
+├── gallery.html / gallery/
+├── shared/
+│   ├── constants.js
+│   ├── edits.js            # Canvas edit pipeline
+│   ├── compress.js         # WASM encode + size helpers
+│   ├── tinify.js           # TinyPNG API
+│   ├── storage.js
+│   ├── path.js
+│   └── downloads.js
+├── vendor/                 # Vendored jSquash WASM codecs (npm postinstall)
+├── scripts/vendor-codecs.mjs
+├── options.html / options.js
+├── popup.html / popup.js
+├── manifest.json
+└── package.json
 ```
 
 ## Development
 
-This is a plain Manifest V3 Chrome extension with no build step.
+Manifest V3, ES modules. WASM codecs are vendored under `vendor/` so the unpacked extension does not depend on resolving `node_modules` at runtime.
+
+```bash
+npm install          # installs codecs + runs vendor script
+npm run vendor       # re-copy vendor/ from node_modules
+npm run check        # syntax-check entry modules + manifest
+```
 
 After editing files:
 
 1. Go to `chrome://extensions`.
-2. Find SnapGrab.
-3. Click the reload button.
-4. Test the popup, context menu, and marked-images page.
+2. Find SnapGrab → reload.
+3. Test the gallery export path (WASM) and optionally TinyPNG with a key.
 
-Useful checks:
+## Privacy
 
-```bash
-node --check background.js
-node --check popup.js
-node --check options.js
-node --check gallery.js
-python3 -m json.tool manifest.json
-```
+Marked images and settings stay in Chrome storage on your device. There is no SnapGrab server or analytics. Local WASM encode never leaves the machine. TinyPNG is opt-in: only when enabled does the extension send image bytes to `api.tinify.com`.

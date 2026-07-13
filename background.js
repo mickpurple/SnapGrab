@@ -1,112 +1,82 @@
-const DEFAULT_SETTINGS = {
-  downloadFolder: "SnapGrabbed",
-  filePrefix: "sg",
-};
+import {
+  getMarkedImages,
+  markImageRecord,
+  refreshBadgeFromStorage,
+  updateBadgeCount,
+} from "./shared/storage.js";
 
-const MARKED_IMAGES_KEY = "markedImages";
+const MENU_ID = "snapgrab-mark-image";
 
 function setupContextMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: "snapgrab-image-menu",
+      id: MENU_ID,
       title: "SnapGrab",
       contexts: ["image"],
     });
-
-    chrome.contextMenus.create({
-      id: "download-with-snapgrab",
-      parentId: "snapgrab-image-menu",
-      title: "Download image",
-      contexts: ["image"],
-    });
-
-    chrome.contextMenus.create({
-      id: "mark-with-snapgrab",
-      parentId: "snapgrab-image-menu",
-      title: "Add to marked list",
-      contexts: ["image"],
-    });
   });
 }
 
-function safePathPart(value, fallback) {
-  const cleaned = String(value || "")
-    .trim()
-    .replace(/[\\/:*?"<>|]+/g, "-")
-    .replace(/\s+/g, " ");
+async function handleMark(info, tab) {
+  if (!info.srcUrl) return;
 
-  return cleaned || fallback;
-}
-
-function extensionFromUrl(url) {
   try {
-    const pathname = new URL(url).pathname;
-    const match = pathname.match(/\.([a-z0-9]{2,5})$/i);
-    return match ? match[1].toLowerCase() : "jpg";
-  } catch (error) {
-    return "jpg";
-  }
-}
-
-function buildDownloadPath(url, settings) {
-  const folder = safePathPart(settings.downloadFolder, DEFAULT_SETTINGS.downloadFolder);
-  const prefix = safePathPart(settings.filePrefix, DEFAULT_SETTINGS.filePrefix);
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const ext = extensionFromUrl(url);
-
-  return `${folder}/${prefix}-${timestamp}.${ext}`;
-}
-
-function downloadImage(url) {
-  chrome.storage.sync.get(DEFAULT_SETTINGS, (settings) => {
-    chrome.downloads.download(
-      {
-        url,
-        filename: buildDownloadPath(url, settings),
-        saveAs: false,
-      },
-      () => {
-        if (chrome.runtime.lastError) {
-          console.error("Download failed:", chrome.runtime.lastError.message);
-        }
-      }
-    );
-  });
-}
-
-function markImage(info, tab) {
-  chrome.storage.local.get({ [MARKED_IMAGES_KEY]: [] }, (data) => {
-    const markedImages = data[MARKED_IMAGES_KEY];
-    const existingIndex = markedImages.findIndex((image) => image.url === info.srcUrl);
-    const image = {
-      id: existingIndex >= 0 ? markedImages[existingIndex].id : crypto.randomUUID(),
+    const result = await markImageRecord({
       url: info.srcUrl,
       pageUrl: info.pageUrl || tab?.url || "",
       pageTitle: tab?.title || "",
-      addedAt: new Date().toISOString(),
-    };
+    });
 
-    if (existingIndex >= 0) {
-      markedImages[existingIndex] = image;
-    } else {
-      markedImages.unshift(image);
+    await updateBadgeCount(result.count);
+
+    const title = result.isNew ? "Added to SnapGrab" : "Already in SnapGrab (updated)";
+    const message = result.isNew
+      ? `${result.count} image${result.count === 1 ? "" : "s"} marked`
+      : "Edits were kept. Moved to top of the list.";
+
+    try {
+      await chrome.notifications.create(`snapgrab-mark-${Date.now()}`, {
+        type: "basic",
+        iconUrl: chrome.runtime.getURL("images/icon-128.png"),
+        title,
+        message,
+        silent: true,
+      });
+    } catch {
+      // notifications may be blocked by the OS; badge still updates
     }
-
-    chrome.storage.local.set({ [MARKED_IMAGES_KEY]: markedImages });
-  });
+  } catch (error) {
+    console.error("Failed to mark image:", error);
+  }
 }
 
-chrome.runtime.onInstalled.addListener(setupContextMenus);
-chrome.runtime.onStartup.addListener(setupContextMenus);
+chrome.runtime.onInstalled.addListener(async () => {
+  setupContextMenus();
+  await refreshBadgeFromStorage();
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  setupContextMenus();
+  await refreshBadgeFromStorage();
+});
+
+// Ensure menus exist if the service worker wakes without install/startup.
+setupContextMenus();
+refreshBadgeFromStorage();
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (!info.srcUrl) return;
-
-  if (info.menuItemId === "download-with-snapgrab") {
-    downloadImage(info.srcUrl);
-  }
-
-  if (info.menuItemId === "mark-with-snapgrab") {
-    markImage(info, tab);
+  if (info.menuItemId === MENU_ID) {
+    handleMark(info, tab);
   }
 });
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === "local" && changes.markedImages) {
+    const next = changes.markedImages.newValue;
+    const count = Array.isArray(next) ? next.length : 0;
+    updateBadgeCount(count);
+  }
+});
+
+// Keep badge accurate if something else mutates storage.
+getMarkedImages().then((images) => updateBadgeCount(images.length));

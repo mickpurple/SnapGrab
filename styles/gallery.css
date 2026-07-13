@@ -1,0 +1,338 @@
+body {
+  min-height: 100vh;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  min-height: 100vh;
+}
+
+aside {
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  padding: 18px;
+  overflow: auto;
+  max-height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
+aside:last-child {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+
+main {
+  min-width: 0;
+  padding: 18px;
+}
+
+header.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+h2 {
+  margin-top: 24px;
+  font-size: 15px;
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 8px 0 4px;
+  z-index: 1;
+}
+
+h2:first-child {
+  margin-top: 0;
+}
+
+.section-block {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  margin-top: 8px;
+}
+
+.section-block:first-of-type {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.image-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.image-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--shadow);
+}
+
+.image-card.broken {
+  opacity: 0.85;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--thumb-bg);
+  position: relative;
+}
+
+.preview-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  position: relative;
+  width: min(100%, var(--preview-width, 100%));
+  height: min(100%, var(--preview-height, 100%));
+  background:
+    linear-gradient(45deg, var(--checkered-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checkered-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checkered-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checkered-a) 75%),
+    var(--checkered-b);
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-size: 16px 16px;
+}
+
+.thumb img {
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+}
+
+.preview-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-canvas[hidden] {
+  display: none;
+}
+
+.preview-frame.preview-fallback img {
+  height: 100%;
+  opacity: 1;
+  position: static;
+  width: 100%;
+}
+
+.broken-placeholder {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Author `display` overrides the UA [hidden] rule — keep it actually hidden. */
+.broken-placeholder[hidden] {
+  display: none;
+}
+
+.card-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+/* Override shared text-input chrome so the title stays compact in-card. */
+input.card-title {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+input.card-title::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 1;
+}
+
+input.card-title:hover {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+input.card-title:focus {
+  border-color: var(--focus);
+  background: var(--panel);
+  outline: none;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+input.card-title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--thumb-bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+  border-radius: 8px;
+  padding: 24px;
+}
+
+#activeImageName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.failed-list {
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.failed-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sort-row {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.dialog {
+  width: min(400px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.dialog h3 {
+  margin: 0 0 8px;
+}
+
+.dialog p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.kbd-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 16px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1000px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  aside,
+  aside:last-child {
+    position: static;
+    max-height: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

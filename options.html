@@ -1,58 +1,72 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <title>SnapGrab Settings</title>
-        <style>
-            body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f4f4;
-                margin: 0;
-                padding: 20px;
-            }
-            h1 {
-                color: #333;
-            }
-            label {
-                display: block;
-                margin-bottom: 10px;
-                font-weight: bold;
-            }
-            input[type="text"] {
-                /* width: 200px; */
-                padding: 10px;
-                margin-bottom: 20px;
-                border: 1px solid #ccc;
-                border-radius: 4px;
-            }
-            button {
-                background-color: #28a745;
-                color: white;
-                padding: 10px 15px;
-                border: none;
-                border-radius: 4px;
-                cursor: pointer;
-                font-size: 16px;
-            }
-            button:hover {
-                background-color: #218838;
-            }
-            #status {
-                color: #166534;
-                font-size: 13px;
-                margin-top: 12px;
-                min-height: 18px;
-            }
-        </style>
-    </head>
-    <body>
-        <h1>Download Folder Settings</h1>
-        <label for="folder">Download Folder Name (within Downloads):</label>
-        <input type="text" id="folder" placeholder="SnapGrabbed">
-        <label for="prefix">File Name Prefix:</label>
-        <input type="text" id="prefix" placeholder="sg">
-        <button id="save">Save</button>
-        <div id="status" role="status"></div>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SnapGrab Settings</title>
+    <link rel="stylesheet" href="styles/common.css" />
+    <link rel="stylesheet" href="styles/options.css" />
+  </head>
+  <body>
+    <h1>SnapGrab Settings</h1>
+    <p class="lead muted">
+      Downloads go into a folder under your browser Downloads directory. Marked images and edit
+      settings stay on this device only.
+    </p>
 
-        <script src="options.js"></script>
-    </body>
+    <div class="panel">
+      <div class="control" style="margin-top: 0">
+        <label for="folder">Download folder name</label>
+        <input id="folder" type="text" placeholder="SnapGrabbed" autocomplete="off" />
+      </div>
+
+      <div class="actions">
+        <button id="save" class="primary" type="button">Save</button>
+        <button id="openGallery" type="button">Open marked images</button>
+      </div>
+      <div id="status" class="status" role="status"></div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
+      <h2 style="margin: 0 0 8px; font-size: 15px">Compression</h2>
+      <p class="muted" style="margin: 0 0 12px; font-size: 13px; line-height: 1.45">
+        Downloads always encode locally with <strong>WASM</strong> codecs (MozJPEG, libwebp,
+        OxiPNG). Optionally send the result to <strong>TinyPNG</strong> for extra compression.
+      </p>
+
+      <div class="control">
+        <label class="check-row">
+          <input id="tinypngEnabled" type="checkbox" />
+          Further compress with TinyPNG
+        </label>
+      </div>
+
+      <div class="control" id="tinypngKeyControl">
+        <label for="tinypngApiKey">TinyPNG API key</label>
+        <input
+          id="tinypngApiKey"
+          type="password"
+          placeholder="Paste your API key"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="hint" style="margin-top: 8px">
+          Free keys:
+          <a href="https://tinypng.com/developers" target="_blank" rel="noopener noreferrer"
+            >tinypng.com/developers</a
+          >
+          (~500 compressions/month). The key is stored only on this device. Images leave your
+          machine only when this option is enabled.
+        </p>
+      </div>
+    </div>
+
+    <div class="note">
+      SnapGrab does not add analytics or tracking. Host access is used to load image URLs for
+      previews/exports and, when TinyPNG is enabled, to call
+      <code>api.tinify.com</code>. Maximum marked list size is 500 images.
+    </div>
+
+    <script type="module" src="options.js"></script>
+  </body>
 </html>

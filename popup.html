@@ -1,99 +1,42 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title>SnapGrab Settings</title>
-    <style>
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        font-family: Arial, sans-serif;
-        margin: 0;
-        background-color: #f6f7f9;
-        color: #1f2937;
-        width: 320px;
-        padding: 18px;
-      }
-
-      h3 {
-        margin: 0 0 16px;
-        color: #166534;
-        font-size: 20px;
-      }
-
-      label {
-        display: block;
-        font-size: 13px;
-        font-weight: 700;
-        margin: 12px 0 6px;
-      }
-
-      #folder,
-      #prefix {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #d1d5db;
-        border-radius: 4px;
-        font-size: 14px;
-      }
-
-      .actions {
-        display: grid;
-        gap: 8px;
-        margin-top: 16px;
-      }
-
-      button {
-        width: 100%;
-        padding: 10px;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 14px;
-        font-weight: 700;
-      }
-
-      #save {
-        background-color: #15803d;
-        color: white;
-      }
-
-      #save:hover {
-        background-color: #166534;
-      }
-
-      #openGallery {
-        background-color: #e5e7eb;
-        color: #111827;
-      }
-
-      #openGallery:hover {
-        background-color: #d1d5db;
-      }
-
-      #status {
-        min-height: 18px;
-        margin-top: 10px;
-        color: #166534;
-        font-size: 12px;
-      }
-    </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SnapGrab</title>
+    <link rel="stylesheet" href="styles/common.css" />
+    <link rel="stylesheet" href="styles/popup.css" />
   </head>
   <body>
-    <h3>SnapGrab</h3>
-    <label for="folder">Folder Name:</label>
-    <input type="text" id="folder" placeholder="Enter folder name" />
+    <h1>SnapGrab</h1>
+    <p class="subtitle muted">Right-click any image and choose SnapGrab to mark it.</p>
 
-    <label for="prefix">File Name Prefix:</label>
-    <input type="text" id="prefix" placeholder="Enter file prefix" />
+    <div class="badge-row">
+      <div>
+        <div class="muted">Marked images</div>
+        <strong id="countLabel">0</strong>
+      </div>
+      <span id="countPill" class="count-pill" aria-hidden="true">0</span>
+    </div>
 
     <div class="actions">
-      <button id="save">Save settings</button>
-      <button id="openGallery">Open marked images</button>
+      <button id="openGallery" class="primary" type="button">Open marked images</button>
+      <button id="openOptions" class="ghost" type="button">All settings…</button>
     </div>
-    <div id="status" role="status"></div>
 
-    <script src="popup.js"></script>
+    <p class="section-title">Quick settings</p>
+    <details class="settings">
+      <summary>Download folder</summary>
+      <div class="control">
+        <label for="folder">Folder name</label>
+        <input id="folder" type="text" placeholder="SnapGrabbed" autocomplete="off" />
+      </div>
+      <div class="actions">
+        <button id="save" type="button">Save settings</button>
+      </div>
+      <div id="status" class="status" role="status"></div>
+    </details>
+
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

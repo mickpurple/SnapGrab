@@ -1,428 +1,252 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title>SnapGrab Marked Images</title>
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>
-      * {
-        box-sizing: border-box;
-      }
-
-      :root {
-        --bg: #f6f7f9;
-        --panel: #ffffff;
-        --line: #d8dee8;
-        --text: #172033;
-        --muted: #667085;
-        --accent: #15803d;
-        --accent-dark: #166534;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background: var(--bg);
-        color: var(--text);
-        font-family: Arial, sans-serif;
-      }
-
-      button,
-      input,
-      select {
-        font: inherit;
-      }
-
-      button {
-        min-height: 38px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        background: #ffffff;
-        color: var(--text);
-        cursor: pointer;
-        font-weight: 700;
-      }
-
-      button:hover {
-        border-color: #9ca3af;
-      }
-
-      button.primary {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #ffffff;
-      }
-
-      button.primary:hover {
-        background: var(--accent-dark);
-      }
-
-      button.danger {
-        color: #b91c1c;
-      }
-
-      .shell {
-        display: grid;
-        grid-template-columns: 280px minmax(0, 1fr) 300px;
-        min-height: 100vh;
-      }
-
-      aside {
-        border-right: 1px solid var(--line);
-        background: var(--panel);
-        padding: 18px;
-      }
-
-      aside:last-child {
-        border-right: 0;
-        border-left: 1px solid var(--line);
-      }
-
-      main {
-        min-width: 0;
-        padding: 18px;
-      }
-
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 16px;
-      }
-
-      h1,
-      h2 {
-        margin: 0;
-      }
-
-      h1 {
-        font-size: 24px;
-      }
-
-      h2 {
-        margin-top: 24px;
-        font-size: 15px;
-      }
-
-      h2:first-child {
-        margin-top: 0;
-      }
-
-      .muted,
-      .hint {
-        color: var(--muted);
-        font-size: 13px;
-      }
-
-      .control {
-        display: grid;
-        gap: 6px;
-        margin-top: 12px;
-      }
-
-      .control label,
-      .check-row {
-        font-size: 13px;
-        font-weight: 700;
-      }
-
-      .check-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      input[type="text"],
-      input[type="number"],
-      select {
-        width: 100%;
-        min-height: 38px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        padding: 8px 10px;
-        background: #ffffff;
-        color: var(--text);
-      }
-
-      input[type="range"] {
-        width: 100%;
-      }
-
-      .split {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
-
-      .stack {
-        display: grid;
-        gap: 8px;
-      }
-
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 14px;
-      }
-
-      .image-card {
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #ffffff;
-        cursor: pointer;
-      }
-
-      .image-card.active {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.18);
-      }
-
-      .thumb {
-        display: grid;
-        place-items: center;
-        aspect-ratio: 4 / 3;
-        background: #eef2f7;
-      }
-
-      .preview-frame {
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        position: relative;
-        width: min(100%, var(--preview-width, 100%));
-        height: min(100%, var(--preview-height, 100%));
-        background:
-          linear-gradient(45deg, #f8fafc 25%, transparent 25%),
-          linear-gradient(-45deg, #f8fafc 25%, transparent 25%),
-          linear-gradient(45deg, transparent 75%, #f8fafc 75%),
-          linear-gradient(-45deg, transparent 75%, #f8fafc 75%),
-          #ffffff;
-        background-position:
-          0 0,
-          0 8px,
-          8px -8px,
-          -8px 0;
-        background-size: 16px 16px;
-      }
-
-      .thumb img {
-        height: 1px;
-        opacity: 0;
-        pointer-events: none;
-        position: absolute;
-        width: 1px;
-      }
-
-      .preview-canvas {
-        width: 100%;
-        height: 100%;
-      }
-
-      .preview-canvas[hidden] {
-        display: none;
-      }
-
-      .preview-frame.preview-fallback img {
-        height: 100%;
-        opacity: 1;
-        position: static;
-        width: 100%;
-      }
-
-      .card-body {
-        display: grid;
-        gap: 8px;
-        padding: 10px;
-      }
-
-      .card-title {
-        overflow: hidden;
-        color: #344054;
-        font-size: 12px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .meta {
-        color: var(--muted);
-        font-size: 12px;
-      }
-
-      .card-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
-
-      .empty {
-        display: grid;
-        place-items: center;
-        min-height: 360px;
-        border: 1px dashed #b8c1cf;
-        color: var(--muted);
-        text-align: center;
-      }
-
-      #status {
-        min-height: 18px;
-        color: var(--muted);
-        font-size: 13px;
-      }
-
-      #activeImageName {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      @media (max-width: 1000px) {
-        .shell {
-          grid-template-columns: 1fr;
-        }
-
-        aside,
-        aside:last-child {
-          border: 0;
-          border-bottom: 1px solid var(--line);
+    <title>SnapGrab Marked Images</title>
+    <link rel="stylesheet" href="styles/common.css" />
+    <link rel="stylesheet" href="styles/gallery.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "wasm-feature-detect": "./vendor/wasm-feature-detect/index.js"
         }
       }
-    </style>
+    </script>
   </head>
   <body>
     <div class="shell">
       <aside>
-        <h2>Filters</h2>
-        <div class="control">
-          <label for="search">Search URL or page</label>
-          <input id="search" type="text" placeholder="Search marked images" />
-        </div>
-        <div class="control">
-          <label for="orientationFilter">Orientation</label>
-          <select id="orientationFilter">
-            <option value="all">All</option>
-            <option value="landscape">Landscape</option>
-            <option value="portrait">Portrait</option>
-            <option value="square">Square</option>
-          </select>
-        </div>
-        <div class="split">
+        <div class="section-block">
+          <h2>Filters</h2>
           <div class="control">
-            <label for="minWidth">Min width</label>
-            <input id="minWidth" type="number" min="0" placeholder="Any" />
+            <label for="search">Search name, URL, page, or tags</label>
+            <input id="search" type="search" placeholder="Search marked images" autocomplete="off" />
           </div>
           <div class="control">
-            <label for="minHeight">Min height</label>
-            <input id="minHeight" type="number" min="0" placeholder="Any" />
+            <label for="tagFilter">Tag contains</label>
+            <input id="tagFilter" type="text" placeholder="e.g. product" autocomplete="off" />
+          </div>
+          <div class="control">
+            <label for="orientationFilter">Orientation</label>
+            <select id="orientationFilter">
+              <option value="all">All</option>
+              <option value="landscape">Landscape</option>
+              <option value="portrait">Portrait</option>
+              <option value="square">Square</option>
+            </select>
+          </div>
+          <div class="split">
+            <div class="control">
+              <label for="minWidth">Min width</label>
+              <input id="minWidth" type="number" min="0" placeholder="Any" />
+            </div>
+            <div class="control">
+              <label for="minHeight">Min height</label>
+              <input id="minHeight" type="number" min="0" placeholder="Any" />
+            </div>
+          </div>
+          <div class="control">
+            <label for="sortBy">Sort</label>
+            <select id="sortBy">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Page title</option>
+              <option value="size">Largest first</option>
+            </select>
           </div>
         </div>
 
-        <h2>Selection</h2>
-        <div class="stack">
-          <button id="selectVisible">Select visible</button>
-          <button id="clearVisible">Clear visible</button>
-          <button id="removeSelected" class="danger">Remove selected</button>
+        <div class="section-block">
+          <h2>Selection</h2>
+          <div class="stack">
+            <button id="selectVisible" type="button">Select visible</button>
+            <button id="clearVisible" type="button">Clear visible</button>
+            <button id="removeSelected" class="danger" type="button">Remove selected</button>
+          </div>
         </div>
+
+        <div class="section-block">
+          <h2>Settings</h2>
+          <div class="control">
+            <label for="downloadFolder">Download folder</label>
+            <input
+              id="downloadFolder"
+              type="text"
+              placeholder="SnapGrabbed"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="hint">Under your browser Downloads directory.</p>
+          </div>
+          <label class="check-row">
+            <input id="tinypngEnabled" type="checkbox" />
+            Further compress with TinyPNG
+          </label>
+          <div class="control" id="tinypngKeyControl">
+            <label for="tinypngApiKey">TinyPNG API key</label>
+            <input
+              id="tinypngApiKey"
+              type="password"
+              placeholder="Paste your API key"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="hint">
+              Free keys:
+              <a href="https://tinypng.com/developers" target="_blank" rel="noopener noreferrer"
+                >tinypng.com/developers</a
+              >. Stored on this device only.
+            </p>
+          </div>
+          <div class="stack" style="margin-top: 12px">
+            <button id="saveSettings" type="button">Save settings</button>
+          </div>
+          <div id="settingsStatus" class="status" role="status"></div>
+        </div>
+
+        <p class="kbd-hint">
+          Keyboard: ← → move selection · Delete remove · Tab through cards
+        </p>
       </aside>
 
       <main>
-        <header>
+        <header class="app-header">
           <div>
             <h1>Marked Images</h1>
             <div id="summary" class="muted"></div>
           </div>
           <div class="toolbar">
-            <button id="reload">Reload</button>
-            <button id="downloadAll" class="primary">Download selected</button>
+            <button id="reload" type="button">Reload</button>
+            <button id="downloadAll" class="primary" type="button">Download selected</button>
           </div>
         </header>
-        <section id="imageGrid" class="grid"></section>
+        <section id="imageGrid" class="grid" aria-live="polite"></section>
         <div id="emptyState" class="empty" hidden>
-          Add images from any page by right-clicking an image and choosing SnapGrab, then Add to marked list.
+          Add images from any page by right-clicking an image and choosing SnapGrab.
         </div>
       </main>
 
       <aside>
-        <h2>Editing</h2>
-        <div id="activeImageName" class="muted">Select an image</div>
-        <div class="control">
-          <button id="resetActive">Reset image edits</button>
-        </div>
-
-        <h2>Resize</h2>
-        <div class="split">
+        <div class="section-block">
+          <h2>Editing</h2>
+          <div id="activeImageName" class="muted">Select an image</div>
           <div class="control">
-            <label for="targetWidth">Width</label>
-            <input id="targetWidth" type="number" min="1" placeholder="Original" />
+            <label for="fileNameInput">File name</label>
+            <input
+              id="fileNameInput"
+              type="text"
+              placeholder="Default (auto-generated)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="hint">Leave blank for the default name. Extension is added on download.</p>
           </div>
           <div class="control">
-            <label for="targetHeight">Height</label>
-            <input id="targetHeight" type="number" min="1" placeholder="Original" />
+            <label for="tagsInput">Tags (comma-separated)</label>
+            <input id="tagsInput" type="text" placeholder="product, hero" autocomplete="off" />
+          </div>
+          <div class="stack" style="margin-top: 12px">
+            <button id="resetActive" type="button">Reset image edits</button>
+            <button id="downloadOriginal" type="button">Download original</button>
+            <button id="copyOriginal" type="button">Copy image URL</button>
           </div>
         </div>
-        <div class="control">
-          <label for="fitMode">Fit</label>
-          <select id="fitMode">
-            <option value="contain">Contain</option>
-            <option value="cover">Cover</option>
-            <option value="stretch">Stretch</option>
-          </select>
+
+        <div class="section-block">
+          <h2>Resize</h2>
+          <div class="split">
+            <div class="control">
+              <label for="targetWidth">Width</label>
+              <input id="targetWidth" type="number" min="1" placeholder="Original" />
+            </div>
+            <div class="control">
+              <label for="targetHeight">Height</label>
+              <input id="targetHeight" type="number" min="1" placeholder="Original" />
+            </div>
+          </div>
+          <div class="control">
+            <label for="fitMode">Fit</label>
+            <select id="fitMode">
+              <option value="contain">Contain</option>
+              <option value="cover">Cover</option>
+              <option value="stretch">Stretch</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="aspectPreset">Size preset</label>
+            <select id="aspectPreset">
+              <option value="">Custom / original</option>
+              <option value="1920x1080">1920 × 1080 (16:9)</option>
+              <option value="1280x720">1280 × 720 (16:9)</option>
+              <option value="1080x1080">1080 × 1080 (1:1)</option>
+              <option value="1080x1350">1080 × 1350 (4:5)</option>
+              <option value="1080x1920">1080 × 1920 (9:16)</option>
+              <option value="800x600">800 × 600 (4:3)</option>
+            </select>
+          </div>
+          <p class="hint">Previews are scaled for speed; exports use full resolution.</p>
         </div>
 
-        <h2>Orientation</h2>
-        <div class="control">
-          <label for="rotate">Rotate</label>
-          <select id="rotate">
-            <option value="0">0 deg</option>
-            <option value="90">90 deg</option>
-            <option value="180">180 deg</option>
-            <option value="270">270 deg</option>
-          </select>
-        </div>
-        <label class="check-row"><input id="flipH" type="checkbox" /> Flip horizontal</label>
-        <label class="check-row"><input id="flipV" type="checkbox" /> Flip vertical</label>
-
-        <h2>Adjust</h2>
-        <div class="control">
-          <label for="brightness">Brightness <span id="brightnessValue">100%</span></label>
-          <input id="brightness" type="range" min="50" max="150" value="100" />
-        </div>
-        <div class="control">
-          <label for="contrast">Contrast <span id="contrastValue">100%</span></label>
-          <input id="contrast" type="range" min="50" max="150" value="100" />
-        </div>
-        <div class="control">
-          <label for="saturation">Saturation <span id="saturationValue">100%</span></label>
-          <input id="saturation" type="range" min="0" max="200" value="100" />
-        </div>
-        <div class="control">
-          <label for="grayscale">Grayscale <span id="grayscaleValue">0%</span></label>
-          <input id="grayscale" type="range" min="0" max="100" value="0" />
+        <div class="section-block">
+          <h2>Orientation</h2>
+          <div class="control">
+            <label for="rotate">Rotate</label>
+            <select id="rotate">
+              <option value="0">0 deg</option>
+              <option value="90">90 deg</option>
+              <option value="180">180 deg</option>
+              <option value="270">270 deg</option>
+            </select>
+          </div>
+          <label class="check-row"><input id="flipH" type="checkbox" /> Flip horizontal</label>
+          <label class="check-row"><input id="flipV" type="checkbox" /> Flip vertical</label>
         </div>
 
-        <h2>Export</h2>
-        <div class="control">
-          <label for="format">Format</label>
-          <select id="format">
-            <option value="image/jpeg">JPEG</option>
-            <option value="image/png">PNG</option>
-            <option value="image/webp">WebP</option>
-          </select>
+        <div class="section-block">
+          <h2>Adjust</h2>
+          <div class="control">
+            <label for="brightness">Brightness <span id="brightnessValue">100%</span></label>
+            <input id="brightness" type="range" min="50" max="150" value="100" />
+          </div>
+          <div class="control">
+            <label for="contrast">Contrast <span id="contrastValue">100%</span></label>
+            <input id="contrast" type="range" min="50" max="150" value="100" />
+          </div>
+          <div class="control">
+            <label for="saturation">Saturation <span id="saturationValue">100%</span></label>
+            <input id="saturation" type="range" min="0" max="200" value="100" />
+          </div>
+          <div class="control">
+            <label for="grayscale">Grayscale <span id="grayscaleValue">0%</span></label>
+            <input id="grayscale" type="range" min="0" max="100" value="0" />
+          </div>
         </div>
-        <div class="control">
-          <label for="quality">Quality <span id="qualityValue">92%</span></label>
-          <input id="quality" type="range" min="10" max="100" value="92" />
+
+        <div class="section-block">
+          <h2>Export</h2>
+          <div class="control">
+            <label for="format">Format</label>
+            <select id="format">
+              <option value="image/jpeg">JPEG</option>
+              <option value="image/png">PNG</option>
+              <option value="image/webp" selected>WebP</option>
+            </select>
+          </div>
+          <div class="control" id="qualityControl">
+            <label for="quality">Quality <span id="qualityValue">80%</span></label>
+            <input id="quality" type="range" min="10" max="100" value="80" />
+          </div>
+          <p id="exportHint" class="hint">
+            Encodes with local WASM (MozJPEG / WebP / OxiPNG). Optional TinyPNG runs after if
+            enabled in the left panel.
+          </p>
+          <div id="status" class="status" role="status"></div>
+          <ul id="failedList" class="failed-list" hidden></ul>
         </div>
-        <div id="status" role="status"></div>
       </aside>
     </div>
 
-    <script src="gallery.js"></script>
+    <script type="module" src="gallery/main.js"></script>
   </body>
 </html>

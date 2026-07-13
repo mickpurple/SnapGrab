@@ -1,0 +1,5 @@
+{
+  "name": "wasm-feature-detect",
+  "type": "module",
+  "main": "index.js"
+}
