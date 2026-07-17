@@ -20,8 +20,8 @@
         <div class="section-block">
           <h2>Filters</h2>
           <div class="control">
-            <label for="search">Search name, URL, page, or tags</label>
-            <input id="search" type="search" placeholder="Search marked images" autocomplete="off" />
+            <label for="search">Search</label>
+            <input id="search" type="search" placeholder="Name, URL, page, or tags" autocomplete="off" />
           </div>
           <div class="control">
             <label for="tagFilter">Tag contains</label>
@@ -55,6 +55,9 @@
               <option value="size">Largest first</option>
             </select>
           </div>
+          <div class="stack tight">
+            <button id="clearFilters" type="button">Clear filters</button>
+          </div>
         </div>
 
         <div class="section-block">
@@ -62,52 +65,49 @@
           <div class="stack">
             <button id="selectVisible" type="button">Select visible</button>
             <button id="clearVisible" type="button">Clear visible</button>
+            <button id="invertVisible" type="button">Invert visible</button>
             <button id="removeSelected" class="danger" type="button">Remove selected</button>
           </div>
         </div>
 
         <div class="section-block">
-          <h2>Settings</h2>
-          <div class="control">
-            <label for="downloadFolder">Download folder</label>
-            <input
-              id="downloadFolder"
-              type="text"
-              placeholder="SnapGrabbed"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <p class="hint">Under your browser Downloads directory.</p>
-          </div>
-          <label class="check-row">
-            <input id="tinypngEnabled" type="checkbox" />
-            Further compress with TinyPNG
-          </label>
-          <div class="control" id="tinypngKeyControl">
-            <label for="tinypngApiKey">TinyPNG API key</label>
-            <input
-              id="tinypngApiKey"
-              type="password"
-              placeholder="Paste your API key"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <p class="hint">
-              Free keys:
-              <a href="https://tinypng.com/developers" target="_blank" rel="noopener noreferrer"
-                >tinypng.com/developers</a
-              >. Stored on this device only.
-            </p>
-          </div>
-          <div class="stack" style="margin-top: 12px">
-            <button id="saveSettings" type="button">Save settings</button>
-          </div>
-          <div id="settingsStatus" class="status" role="status"></div>
+          <details class="settings-details" id="settingsDetails">
+            <summary>Download &amp; compression</summary>
+            <div class="control">
+              <label for="downloadFolder">Download folder</label>
+              <input
+                id="downloadFolder"
+                type="text"
+                placeholder="SnapGrabbed"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="hint">Under Downloads · saves automatically</p>
+            </div>
+            <label class="check-row">
+              <input id="tinypngEnabled" type="checkbox" />
+              TinyPNG after encode
+            </label>
+            <div class="control" id="tinypngKeyControl">
+              <label for="tinypngApiKey">TinyPNG API key</label>
+              <input
+                id="tinypngApiKey"
+                type="password"
+                placeholder="API key"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="hint">
+                <a href="https://tinypng.com/developers" target="_blank" rel="noopener noreferrer"
+                  >Get a free key</a
+                >
+              </p>
+            </div>
+            <div id="settingsStatus" class="status" role="status"></div>
+          </details>
         </div>
 
-        <p class="kbd-hint">
-          Keyboard: ← → move selection · Delete remove · Tab through cards
-        </p>
+        <p class="kbd-hint">← → · Space · ⌘A · Del · ⌘↵ download · / search</p>
       </aside>
 
       <main>
@@ -117,13 +117,25 @@
             <div id="summary" class="muted"></div>
           </div>
           <div class="toolbar">
-            <button id="reload" type="button">Reload</button>
-            <button id="downloadAll" class="primary" type="button">Download selected</button>
+            <a href="options.html" class="text-link" id="openOptionsLink">Settings</a>
+            <button id="reload" type="button" title="Reload list from storage">Refresh</button>
+            <button id="cancelDownload" type="button" class="danger" hidden>Cancel</button>
+            <button id="downloadAll" class="primary" type="button">Download all</button>
           </div>
         </header>
+        <div id="downloadProgress" class="download-progress" hidden>
+          <div class="download-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="download-progress-fill" id="downloadProgressFill"></div>
+          </div>
+          <div id="downloadProgressLabel" class="download-progress-label muted"></div>
+        </div>
         <section id="imageGrid" class="grid" aria-live="polite"></section>
         <div id="emptyState" class="empty" hidden>
-          Add images from any page by right-clicking an image and choosing SnapGrab.
+          <p class="empty-message">
+            Add images from any page by right-clicking an image and choosing
+            <strong>Add to SnapGrab</strong>.
+          </p>
+          <button id="emptyClearFilters" type="button" hidden>Clear filters</button>
         </div>
       </main>
 
@@ -136,20 +148,19 @@
             <input
               id="fileNameInput"
               type="text"
-              placeholder="Default (auto-generated)"
+              placeholder="Auto-generated if blank"
               autocomplete="off"
               spellcheck="false"
             />
-            <p class="hint">Leave blank for the default name. Extension is added on download.</p>
           </div>
           <div class="control">
-            <label for="tagsInput">Tags (comma-separated)</label>
+            <label for="tagsInput">Tags</label>
             <input id="tagsInput" type="text" placeholder="product, hero" autocomplete="off" />
           </div>
-          <div class="stack" style="margin-top: 12px">
-            <button id="resetActive" type="button">Reset image edits</button>
+          <div class="stack tight">
+            <button id="resetActive" type="button">Reset edits</button>
             <button id="downloadOriginal" type="button">Download original</button>
-            <button id="copyOriginal" type="button">Copy image URL</button>
+            <button id="copyOriginal" type="button">Copy URL</button>
           </div>
         </div>
 
@@ -185,7 +196,6 @@
               <option value="800x600">800 × 600 (4:3)</option>
             </select>
           </div>
-          <p class="hint">Previews are scaled for speed; exports use full resolution.</p>
         </div>
 
         <div class="section-block">
@@ -237,10 +247,12 @@
             <label for="quality">Quality <span id="qualityValue">80%</span></label>
             <input id="quality" type="range" min="10" max="100" value="80" />
           </div>
-          <p id="exportHint" class="hint">
-            Encodes with local WASM (MozJPEG / WebP / OxiPNG). Optional TinyPNG runs after if
-            enabled in the left panel.
-          </p>
+          <div class="stack tight">
+            <button id="applyToSelected" type="button" title="Copy current export and edit settings to all selected images">
+              Apply edits to selected
+            </button>
+          </div>
+          <p id="exportHint" class="hint">Local WASM encode; TinyPNG after if enabled.</p>
           <div id="status" class="status" role="status"></div>
           <ul id="failedList" class="failed-list" hidden></ul>
         </div>

@@ -17,7 +17,7 @@ function qualityPercent(quality) {
   return Math.round(Math.min(1, Math.max(0.1, q)) * 100);
 }
 
-/**
+/*
  * Human-readable byte size (e.g. 118 KB).
  */
 export function formatBytes(bytes) {

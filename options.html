@@ -8,31 +8,17 @@
     <link rel="stylesheet" href="styles/options.css" />
   </head>
   <body>
-    <h1>SnapGrab Settings</h1>
+    <a class="back-link" href="gallery.html">← Marked images</a>
+    <h1>Settings</h1>
     <p class="lead muted">
-      Downloads go into a folder under your browser Downloads directory. Marked images and edit
-      settings stay on this device only.
+      Downloads go under your browser Downloads folder. Marked images stay on this device.
     </p>
 
     <div class="panel">
-      <div class="control" style="margin-top: 0">
-        <label for="folder">Download folder name</label>
+      <div class="control first">
+        <label for="folder">Download folder</label>
         <input id="folder" type="text" placeholder="SnapGrabbed" autocomplete="off" />
       </div>
-
-      <div class="actions">
-        <button id="save" class="primary" type="button">Save</button>
-        <button id="openGallery" type="button">Open marked images</button>
-      </div>
-      <div id="status" class="status" role="status"></div>
-    </div>
-
-    <div class="panel" style="margin-top: 16px">
-      <h2 style="margin: 0 0 8px; font-size: 15px">Compression</h2>
-      <p class="muted" style="margin: 0 0 12px; font-size: 13px; line-height: 1.45">
-        Downloads always encode locally with <strong>WASM</strong> codecs (MozJPEG, libwebp,
-        OxiPNG). Optionally send the result to <strong>TinyPNG</strong> for extra compression.
-      </p>
 
       <div class="control">
         <label class="check-row">
@@ -50,22 +36,24 @@
           autocomplete="off"
           spellcheck="false"
         />
-        <p class="hint" style="margin-top: 8px">
-          Free keys:
+        <p class="hint">
+          Free key:
           <a href="https://tinypng.com/developers" target="_blank" rel="noopener noreferrer"
             >tinypng.com/developers</a
-          >
-          (~500 compressions/month). The key is stored only on this device. Images leave your
-          machine only when this option is enabled.
+          >. Stored on this device; images leave only when enabled.
         </p>
       </div>
+
+      <div class="actions">
+        <button id="save" class="primary" type="button">Save</button>
+      </div>
+      <div id="status" class="status" role="status"></div>
     </div>
 
-    <div class="note">
-      SnapGrab does not add analytics or tracking. Host access is used to load image URLs for
-      previews/exports and, when TinyPNG is enabled, to call
-      <code>api.tinify.com</code>. Maximum marked list size is 500 images.
-    </div>
+    <p class="note muted">
+      No analytics. Host access is for image previews/exports and optional TinyPNG
+      (<code>api.tinify.com</code>). Up to 500 marked images.
+    </p>
 
     <script type="module" src="options.js"></script>
   </body>

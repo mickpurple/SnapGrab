@@ -91,17 +91,30 @@ export function buildDownloadPath(url, settings, extras = {}) {
 
 /**
  * Batch export filename. Uses image.customName when set; otherwise a default name.
+ * Pass `usedNames` (Set) across a batch to avoid colliding filenames within that run.
  */
-export function buildExportFilename(image, settings, extension) {
+export function buildExportFilename(image, settings, extension, usedNames = null) {
   const folder = safePathPart(settings.downloadFolder, DEFAULT_SETTINGS.downloadFolder);
   const custom = image.customName ? baseNameWithoutExt(image.customName, extension) : "";
 
+  let base;
   if (custom) {
-    return `${folder}/${custom}.${extension}`;
+    base = custom;
+  } else {
+    const titleSlug = slugFromText(image.pageTitle || image.url, 32);
+    const hash = shortHash(image.url || image.id);
+    base = `${titleSlug}-${hash}`;
   }
 
-  const titleSlug = slugFromText(image.pageTitle || image.url, 32);
-  const hash = shortHash(image.url || image.id);
+  let candidate = `${base}.${extension}`;
+  if (usedNames) {
+    let n = 2;
+    while (usedNames.has(candidate.toLowerCase())) {
+      candidate = `${base}-${n}.${extension}`;
+      n += 1;
+    }
+    usedNames.add(candidate.toLowerCase());
+  }
 
-  return `${folder}/${titleSlug}-${hash}.${extension}`;
+  return `${folder}/${candidate}`;
 }

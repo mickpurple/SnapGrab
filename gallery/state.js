@@ -6,10 +6,14 @@ export const state = {
   activeImageId: null,
   syncingControls: false,
   saveTimer: null,
+  settingsSaveTimer: null,
   isSyncingFromStorage: false,
   /** When true, next storage change from our own write is ignored for full reload selection reset */
   suppressStorageReload: false,
   sortBy: "newest",
   cardElements: new Map(),
   searchDebounce: null,
+  statusClearTimer: null,
+  downloadCancelled: false,
+  isDownloading: false,
 };

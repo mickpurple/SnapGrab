@@ -2,7 +2,7 @@ export const DEFAULT_SETTINGS = {
   downloadFolder: "SnapGrabbed",
 };
 
-/** Device-local settings (API keys). Not synced across browsers. */
+/* api key locally stored */
 export const DEFAULT_LOCAL_SETTINGS = {
   tinypngEnabled: false,
   tinypngApiKey: "",

@@ -6,15 +6,15 @@ Right-click any image and choose **SnapGrab** to add it to your marked list. Ope
 
 ## Features
 
-- Right-click **SnapGrab** on any image to add it to the marked list (toolbar badge shows the count)
-- Dedicated marked-images workspace
-- Per-image edit settings (saved with the list)
+- Right-click **Add to SnapGrab** on any image to add it to the marked list (toolbar badge shows the count)
+- Click the toolbar icon to open the marked-images workspace (reuses an existing tab when possible)
+- Per-image edit settings (saved with the list), plus **Apply edits to selected**
 - Live preview before download (scaled for speed; export is full resolution)
-- Batch download for selected images
+- Batch download with progress bar and cancel; collision-safe filenames within a batch
 - **WASM compression** on download: MozJPEG, libwebp, OxiPNG (via [jSquash](https://github.com/jamsinclair/jSquash))
-- Optional **TinyPNG** post-compress (API key in Settings)
-- Filters: search, tags, orientation, minimum width/height, sort
-- Resize with contain, cover, and stretch fit modes
+- Optional **TinyPNG** post-compress (API key in Settings; auto-saves in the gallery)
+- Filters: search, tags (click a tag chip to filter), orientation, minimum width/height, sort, clear filters
+- Resize with contain, cover, and stretch fit modes + size presets
 - Rotate and flip controls
 - Brightness, contrast, saturation, and grayscale adjustments
 - Export as JPEG, PNG, or WebP with a quality slider (hidden for PNG)
@@ -23,7 +23,7 @@ Right-click any image and choose **SnapGrab** to add it to your marked list. Ope
 - Custom download folder
 - Per-image file names (optional; default auto-generated names otherwise)
 - Dark mode follows system preference
-- Keyboard: arrow keys move selection, Delete removes
+- Keyboard: arrows move · Space select · ⌘/Ctrl+A select visible · Delete remove · ⌘/Ctrl+Enter download · `/` search
 
 Local compression runs on your device. TinyPNG only runs if you enable it and provide an API key.
 
@@ -44,7 +44,7 @@ After loading the extension, right-click any image on a webpage and choose **Sna
 
 Right-click an image and choose **SnapGrab**.
 
-A badge on the extension icon shows how many images are marked. Open the extension popup for the count and **Open marked images**.
+A badge on the extension icon shows how many images are marked. Click the icon to open the marked-images page.
 
 ### Edit And Batch Download
 
@@ -69,8 +69,8 @@ When enabled, each export is encoded locally first, then uploaded to TinyPNG for
 
 ### Settings
 
-- **Popup**: quick download folder setting and gallery launcher
-- **Options page**: folder + TinyPNG
+- **Gallery** (left sidebar → Download & compression): folder + TinyPNG (auto-saves)
+- **Options page** (right-click extension icon → Options): same settings
 
 Downloads are saved under your browser Downloads directory in the configured folder.
 
@@ -104,7 +104,7 @@ Marked list is capped at **500** images (newest kept).
 ├── vendor/                 # Vendored jSquash WASM codecs (npm postinstall)
 ├── scripts/vendor-codecs.mjs
 ├── options.html / options.js
-├── popup.html / popup.js
+├── popup.html / popup.js   # optional / legacy; icon opens gallery directly
 ├── manifest.json
 └── package.json
 ```

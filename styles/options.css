@@ -1,38 +1,58 @@
 body {
-  max-width: 520px;
+  max-width: 480px;
   margin: 0 auto;
-  padding: 28px 20px 40px;
+  padding: 24px 20px 40px;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 h1 {
-  margin: 0 0 8px;
-  font-size: 26px;
+  margin: 0 0 6px;
+  font-size: 24px;
 }
 
 .lead {
-  margin: 0 0 24px;
+  margin: 0 0 20px;
+  line-height: 1.45;
 }
 
 .panel {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
-  padding: 18px;
+  padding: 16px;
+}
+
+.control.first {
+  margin-top: 0;
+}
+
+.control .check-row {
+  margin-top: 0;
 }
 
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .note {
-  margin-top: 18px;
-  padding: 12px 14px;
-  border-left: 3px solid var(--accent);
-  background: var(--panel);
-  border-radius: 0 8px 8px 0;
+  margin: 16px 0 0;
+  line-height: 1.45;
   font-size: 13px;
-  color: var(--muted);
+}
+
+.note code {
+  font-size: 12px;
 }

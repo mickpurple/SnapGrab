@@ -57,18 +57,31 @@ export function createCardShell(image, handlers) {
 
   card.addEventListener("keydown", (event) => {
     if (event.target !== card) return;
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.key === "Enter") {
       event.preventDefault();
+      event.stopPropagation();
       handlers.onActivate(image.id);
+    }
+    if (event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onToggleSelect?.(image.id);
     }
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
+      event.stopPropagation();
       handlers.onRemove([image.id]);
     }
   });
 
   const thumb = document.createElement("div");
   thumb.className = "thumb";
+
+  const editedBadge = document.createElement("span");
+  editedBadge.className = "edited-badge";
+  editedBadge.dataset.role = "edited-badge";
+  editedBadge.textContent = "Edited";
+  editedBadge.hidden = true;
 
   const frame = document.createElement("div");
   frame.className = "preview-frame";
@@ -132,7 +145,7 @@ export function createCardShell(image, handlers) {
 
   img.src = image.url;
   frame.append(img, canvas);
-  thumb.append(frame, broken);
+  thumb.append(editedBadge, frame, broken);
 
   const body = document.createElement("div");
   body.className = "card-body";
@@ -235,12 +248,19 @@ export function createCardShell(image, handlers) {
 export function updateCardTags(card, image) {
   const tagsEl = card.querySelector('[data-role="tags"]');
   if (!tagsEl) return;
+  const tags = image.tags || [];
+  const key = tags.join("\0");
+  if (tagsEl.dataset.tagsKey === key) return;
+  tagsEl.dataset.tagsKey = key;
   tagsEl.textContent = "";
-  (image.tags || []).forEach((tag) => {
-    const span = document.createElement("span");
-    span.className = "tag";
-    span.textContent = tag;
-    tagsEl.appendChild(span);
+  tags.forEach((tag) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tag";
+    btn.dataset.tag = tag;
+    btn.textContent = tag;
+    btn.title = `Filter by tag “${tag}”`;
+    tagsEl.appendChild(btn);
   });
 }
 
@@ -255,6 +275,7 @@ export function applyPreviewToCard(image) {
   const img = card.querySelector("img");
   const canvas = card.querySelector(".preview-canvas");
   const meta = card.querySelector(".meta");
+  const editedBadge = card.querySelector('[data-role="edited-badge"]');
 
   if (frame) {
     const previewSize = getPreviewFrameSize(dimensions, edits);
@@ -283,6 +304,7 @@ export function applyPreviewToCard(image) {
   }
 
   if (meta) meta.textContent = formatMeta(image);
+  if (editedBadge) editedBadge.hidden = !hasVisualEdits(edits);
   updateCardTags(card, image);
 
   const titleEl = card.querySelector('[data-role="title"]');
@@ -347,12 +369,26 @@ export function renderGrid(grid, emptyState, controls, handlers) {
 }
 
 export function updateEmptyState(emptyState, visibleCount) {
+  const messageEl = emptyState.querySelector(".empty-message");
+  const clearBtn = emptyState.querySelector("#emptyClearFilters");
+
   if (state.images.length === 0) {
-    emptyState.textContent =
-      "Add images from any page by right-clicking an image and choosing SnapGrab.";
+    if (messageEl) {
+      messageEl.innerHTML =
+        'Add images from any page by right-clicking an image and choosing <strong>Add to SnapGrab</strong>.';
+    } else {
+      emptyState.textContent =
+        "Add images from any page by right-clicking an image and choosing Add to SnapGrab.";
+    }
+    if (clearBtn) clearBtn.hidden = true;
     emptyState.hidden = false;
   } else if (visibleCount === 0) {
-    emptyState.textContent = "No marked images match the current filters.";
+    if (messageEl) {
+      messageEl.textContent = "No marked images match the current filters.";
+    } else {
+      emptyState.textContent = "No marked images match the current filters.";
+    }
+    if (clearBtn) clearBtn.hidden = false;
     emptyState.hidden = false;
   } else {
     emptyState.hidden = true;

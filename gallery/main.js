@@ -22,6 +22,7 @@ import {
   saveSettings,
   setMarkedImages,
 } from "../shared/storage.js";
+import { isTinifyAuthError } from "../shared/tinify.js";
 import { getFilteredImages } from "./filters.js";
 import {
   applyPreviewToCard,
@@ -45,7 +46,11 @@ const downloadFolderInput = document.getElementById("downloadFolder");
 const tinypngEnabledInput = document.getElementById("tinypngEnabled");
 const tinypngApiKeyInput = document.getElementById("tinypngApiKey");
 const settingsStatus = document.getElementById("settingsStatus");
-const saveSettingsBtn = document.getElementById("saveSettings");
+const downloadProgress = document.getElementById("downloadProgress");
+const downloadProgressFill = document.getElementById("downloadProgressFill");
+const downloadProgressLabel = document.getElementById("downloadProgressLabel");
+const cancelDownloadBtn = document.getElementById("cancelDownload");
+const downloadBtn = document.getElementById("downloadAll");
 
 const controls = {
   search: document.getElementById("search"),
@@ -88,8 +93,9 @@ const handlers = {
   onActivate: setActiveImage,
   onRemove: (ids) => confirmAndRemove(ids),
   onRename: renameImage,
+  onToggleSelect: toggleSelect,
   onNeedsRerender: () => scheduleRender(),
-  onSummary: () => updateSummary(summary, controls),
+  onSummary: refreshSummary,
 };
 
 let renderQueued = false;
@@ -104,9 +110,18 @@ function scheduleRender() {
   });
 }
 
-function setStatus(message, type = "") {
+function setStatus(message, type = "", { autoClearMs = 0 } = {}) {
+  clearTimeout(state.statusClearTimer);
   statusText.textContent = message;
   statusText.className = type ? `status ${type}` : "status";
+  if (autoClearMs > 0 && message) {
+    state.statusClearTimer = setTimeout(() => {
+      if (statusText.textContent === message) {
+        statusText.textContent = "";
+        statusText.className = "status";
+      }
+    }, autoClearMs);
+  }
 }
 
 function getActiveImage() {
@@ -121,6 +136,61 @@ function setActiveImage(id) {
     card.setAttribute("aria-pressed", active ? "true" : "false");
   });
   syncControlsToActiveImage();
+}
+
+function toggleSelect(id) {
+  if (state.selected.has(id)) state.selected.delete(id);
+  else state.selected.add(id);
+  const card = state.cardElements.get(id);
+  const checkbox = card?.querySelector(".select-checkbox");
+  if (checkbox) checkbox.checked = state.selected.has(id);
+  setActiveImage(id);
+  refreshSummary();
+}
+
+function refreshSummary() {
+  updateSummary(summary, controls);
+  updateDownloadButtonLabel();
+}
+
+/**
+ * Label reflects selection: none selected → Download all (visible);
+ * otherwise Download selected (count).
+ */
+function updateDownloadButtonLabel() {
+  if (!downloadBtn || state.isDownloading) return;
+
+  const visible = getFilteredImages(controls);
+  const selectedCount = visible.filter((image) => state.selected.has(image.id)).length;
+
+  if (!visible.length) {
+    downloadBtn.textContent = "Download all";
+    downloadBtn.disabled = true;
+    return;
+  }
+
+  downloadBtn.disabled = false;
+  if (selectedCount === 0) {
+    downloadBtn.textContent =
+      visible.length === 1 ? "Download all" : `Download all (${visible.length})`;
+  } else {
+    downloadBtn.textContent =
+      selectedCount === 1 ? "Download selected" : `Download selected (${selectedCount})`;
+  }
+}
+
+function openCompressionSettings(focusKey = true) {
+  document.getElementById("settingsDetails")?.setAttribute("open", "");
+  if (focusKey) {
+    tinypngApiKeyInput?.focus();
+    tinypngApiKeyInput?.select?.();
+  }
+}
+
+function showTinypngConfigError(message) {
+  setStatus(message, "error");
+  setSettingsStatus(message, "error");
+  openCompressionSettings(true);
 }
 
 function setSettingsStatus(message, type = "") {
@@ -156,10 +226,10 @@ function updateExportHintFromCache() {
       "WASM encode (MozJPEG / WebP / OxiPNG), then TinyPNG for extra compression.";
   } else if (localSettingsCache?.tinypngEnabled) {
     exportHint.textContent =
-      "TinyPNG is on but no API key is set — add one in Settings (left). Local WASM encode still runs.";
+      "TinyPNG is on but no API key is set — add one under Download & compression. Local WASM encode still runs.";
   } else {
     exportHint.textContent =
-      "Encodes with local WASM (MozJPEG / WebP / OxiPNG). Optional TinyPNG in Settings (left).";
+      "Encodes with local WASM (MozJPEG / WebP / OxiPNG). Optional TinyPNG under Download & compression.";
   }
 }
 
@@ -183,7 +253,7 @@ async function loadSidebarSettings() {
   }
 }
 
-async function persistSidebarSettings() {
+async function persistSidebarSettings({ quiet = false } = {}) {
   const enabled = Boolean(tinypngEnabledInput?.checked);
   const apiKey = (tinypngApiKeyInput?.value || "").trim();
   const folder =
@@ -191,7 +261,7 @@ async function persistSidebarSettings() {
 
   if (enabled && !apiKey) {
     setSettingsStatus("Add a TinyPNG API key, or turn TinyPNG off.", "error");
-    tinypngApiKeyInput?.focus();
+    if (!quiet) tinypngApiKeyInput?.focus();
     return false;
   }
 
@@ -206,15 +276,44 @@ async function persistSidebarSettings() {
     localSettingsCache = local;
     applySettingsToForm(settings, local);
     updateExportHintFromCache();
-    setSettingsStatus(
-      enabled ? "Settings saved. TinyPNG will run after local encode." : "Settings saved.",
-      "success"
-    );
+    if (!quiet) {
+      setSettingsStatus(
+        enabled ? "Settings saved. TinyPNG will run after local encode." : "Settings saved.",
+        "success"
+      );
+    } else {
+      setSettingsStatus("Saved.", "success");
+      setTimeout(() => {
+        if (settingsStatus?.textContent === "Saved.") setSettingsStatus("");
+      }, 2000);
+    }
     return true;
   } catch (error) {
     setSettingsStatus(error.message || "Could not save settings.", "error");
     return false;
   }
+}
+
+function queueSettingsSave() {
+  clearTimeout(state.settingsSaveTimer);
+  setSettingsStatus("Saving…");
+  state.settingsSaveTimer = setTimeout(() => {
+    persistSidebarSettings({ quiet: true });
+  }, 400);
+}
+
+function syncAspectPresetFromDimensions() {
+  const aspectPreset = document.getElementById("aspectPreset");
+  if (!aspectPreset || state.syncingControls) return;
+  const w = controls.targetWidth.value;
+  const h = controls.targetHeight.value;
+  if (!w && !h) {
+    aspectPreset.value = "";
+    return;
+  }
+  const match = `${w}x${h}`;
+  const options = [...aspectPreset.options].map((o) => o.value);
+  aspectPreset.value = options.includes(match) ? match : "";
 }
 
 function syncControlsToActiveImage() {
@@ -228,6 +327,8 @@ function syncControlsToActiveImage() {
   document.getElementById("resetActive").disabled = disabled;
   document.getElementById("downloadOriginal").disabled = disabled;
   document.getElementById("copyOriginal").disabled = disabled;
+  const applyToSelected = document.getElementById("applyToSelected");
+  if (applyToSelected) applyToSelected.disabled = disabled;
   const aspectPreset = document.getElementById("aspectPreset");
   if (aspectPreset) aspectPreset.disabled = disabled;
   if (fileNameInput) fileNameInput.disabled = disabled;
@@ -264,6 +365,7 @@ function syncControlsToActiveImage() {
 
   updateRangeLabels();
   updateQualityVisibility();
+  syncAspectPresetFromDimensions();
   state.syncingControls = false;
 }
 
@@ -309,6 +411,7 @@ function updateActiveImageEdits() {
 
   updateRangeLabels();
   updateQualityVisibility();
+  syncAspectPresetFromDimensions();
   applyPreviewToCard(activeImage);
   queueSaveImages();
 }
@@ -369,10 +472,28 @@ function updateActiveTags() {
   queueSaveImages();
 }
 
+function clearFilters() {
+  controls.search.value = "";
+  controls.tagFilter.value = "";
+  controls.orientationFilter.value = "all";
+  controls.minWidth.value = "";
+  controls.minHeight.value = "";
+  controls.sortBy.value = "newest";
+  scheduleRender();
+  setStatus("Filters cleared.", "success", { autoClearMs: 2500 });
+}
+
+function filterByTag(tag) {
+  if (!tag || !controls.tagFilter) return;
+  controls.tagFilter.value = tag;
+  scheduleRender();
+  setStatus(`Filtered by tag “${tag}”.`, "success", { autoClearMs: 2500 });
+}
+
 function render() {
   renderGrid(grid, emptyState, controls, handlers);
   syncControlsToActiveImage();
-  updateSummary(summary, controls);
+  refreshSummary();
 }
 
 async function loadImages({ preserveSelection = false } = {}) {
@@ -386,19 +507,14 @@ async function loadImages({ preserveSelection = false } = {}) {
     state.selected = new Set(
       [...previousSelected].filter((id) => state.images.some((img) => img.id === id))
     );
-    state.images.forEach((image) => {
-      if (!previousSelected.has(image.id) && !state.selected.has(image.id)) {
-        const wasKnown = previousSelected.size > 0;
-        if (!wasKnown) state.selected.add(image.id);
-      }
-    });
     if (state.images.some((img) => img.id === previousActive)) {
       state.activeImageId = previousActive;
     } else {
       state.activeImageId = state.images[0]?.id || null;
     }
   } else {
-    state.selected = new Set(state.images.map((image) => image.id));
+    // Safer default: nothing selected until the user chooses (or uses Select visible).
+    state.selected = new Set();
     state.activeImageId = state.images[0]?.id || null;
   }
 
@@ -432,17 +548,20 @@ function queueSaveImages() {
   state.saveTimer = setTimeout(saveImages, 250);
 }
 
-function showConfirmDialog({ title, message }) {
+function showConfirmDialog({ title, message, confirmLabel = "Remove" }) {
   return new Promise((resolve) => {
+    const previouslyFocused = document.activeElement;
     const backdrop = document.createElement("div");
     backdrop.className = "dialog-backdrop";
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-labelledby", "snapgrab-dialog-title");
 
     const dialog = document.createElement("div");
     dialog.className = "dialog";
 
     const h3 = document.createElement("h3");
+    h3.id = "snapgrab-dialog-title";
     h3.textContent = title;
     const p = document.createElement("p");
     p.textContent = message;
@@ -457,13 +576,18 @@ function showConfirmDialog({ title, message }) {
     const confirm = document.createElement("button");
     confirm.type = "button";
     confirm.className = "primary danger";
-    confirm.textContent = "Remove";
+    confirm.textContent = confirmLabel;
     confirm.style.background = "var(--danger)";
     confirm.style.borderColor = "var(--danger)";
     confirm.style.color = "#fff";
 
+    const focusable = () => [cancel, confirm];
+
     const close = (result) => {
       backdrop.remove();
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        previouslyFocused.focus();
+      }
       resolve(result);
     };
 
@@ -473,7 +597,23 @@ function showConfirmDialog({ title, message }) {
       if (event.target === backdrop) close(false);
     });
     backdrop.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") close(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(false);
+        return;
+      }
+      if (event.key === "Tab") {
+        const nodes = focusable();
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     });
 
     actions.append(cancel, confirm);
@@ -523,7 +663,9 @@ async function removeImages(ids) {
 
   await saveImages();
   render();
-  setStatus(`Removed ${ids.length} image${ids.length === 1 ? "" : "s"}.`, "success");
+  setStatus(`Removed ${ids.length} image${ids.length === 1 ? "" : "s"}.`, "success", {
+    autoClearMs: 4000,
+  });
 }
 
 function getCardImageElement(imageId) {
@@ -531,34 +673,103 @@ function getCardImageElement(imageId) {
   return card?.querySelector("img") || null;
 }
 
-async function downloadSelectedImages() {
-  const selectedImages = getFilteredImages(controls).filter((image) =>
-    state.selected.has(image.id)
-  );
+function setDownloadUi({ active, current = 0, total = 0, label = "" }) {
+  state.isDownloading = active;
+  if (downloadBtn) downloadBtn.disabled = active;
+  if (cancelDownloadBtn) cancelDownloadBtn.hidden = !active;
 
-  if (!selectedImages.length) {
-    setStatus("No visible selected images to download.", "error");
+  if (!downloadProgress) return;
+  if (!active) {
+    downloadProgress.hidden = true;
+    if (downloadProgressFill) downloadProgressFill.style.width = "0%";
+    updateDownloadButtonLabel();
     return;
+  }
+
+  downloadProgress.hidden = false;
+  const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+  if (downloadProgressFill) downloadProgressFill.style.width = `${pct}%`;
+  const bar = downloadProgress.querySelector(".download-progress-bar");
+  if (bar) {
+    bar.setAttribute("aria-valuenow", String(pct));
+    bar.setAttribute("aria-valuemax", "100");
+  }
+  if (downloadProgressLabel) {
+    downloadProgressLabel.textContent = label || `${current} of ${total}`;
+  }
+}
+
+async function downloadSelectedImages() {
+  if (state.isDownloading) return;
+
+  const visible = getFilteredImages(controls);
+  const selectedVisible = visible.filter((image) => state.selected.has(image.id));
+  const isDownloadAll = selectedVisible.length === 0;
+  const imagesToDownload = isDownloadAll ? visible : selectedVisible;
+
+  if (!imagesToDownload.length) {
+    setStatus("No images to download.", "error", { autoClearMs: 4000 });
+    return;
+  }
+
+  // Ensure latest TinyPNG/folder settings are flushed before export.
+  if (state.settingsSaveTimer) {
+    clearTimeout(state.settingsSaveTimer);
+    state.settingsSaveTimer = null;
+    const saved = await persistSidebarSettings({ quiet: true });
+    if (!saved && tinypngEnabledInput?.checked && !(tinypngApiKeyInput?.value || "").trim()) {
+      showTinypngConfigError(
+        "TinyPNG is on but no API key is set. Add a key under Download & compression, or turn TinyPNG off."
+      );
+      return;
+    }
   }
 
   const settings = await getSettings();
   const localSettings = await getLocalSettings();
   localSettingsCache = localSettings;
 
+  if (localSettings.tinypngEnabled && !localSettings.tinypngApiKey) {
+    showTinypngConfigError(
+      "TinyPNG is on but no API key is set. Add a key under Download & compression, or turn TinyPNG off."
+    );
+    return;
+  }
+
   let completed = 0;
   let totalBytes = 0;
   let tinifiedCount = 0;
   let wasmCount = 0;
+  let stoppedForTinypngAuth = false;
   const failures = [];
+  const usedNames = new Set();
   failedList.textContent = "";
   failedList.hidden = true;
+  state.downloadCancelled = false;
 
-  const downloadBtn = document.getElementById("downloadAll");
-  downloadBtn.disabled = true;
+  const total = imagesToDownload.length;
+  const modeLabel = isDownloadAll ? "all" : "selected";
 
-  for (const image of selectedImages) {
+  setDownloadUi({
+    active: true,
+    current: 0,
+    total,
+    label: `Starting ${total} download${total === 1 ? "" : "s"} (${modeLabel})…`,
+  });
+  setStatus(`Encoding 1 of ${total}…`);
+
+  for (let i = 0; i < imagesToDownload.length; i += 1) {
+    if (state.downloadCancelled) break;
+
+    const image = imagesToDownload[i];
     const options = getImageEditOptions(image);
-    setStatus(`Encoding ${completed + failures.length + 1} of ${selectedImages.length}…`);
+    setDownloadUi({
+      active: true,
+      current: i,
+      total,
+      label: `Encoding ${i + 1} of ${total}…`,
+    });
+    setStatus(`Encoding ${i + 1} of ${total}…`);
 
     try {
       const fallbackImg = getCardImageElement(image.id);
@@ -568,21 +779,54 @@ async function downloadSelectedImages() {
         fallbackImg,
         localSettings
       );
+      if (state.downloadCancelled) break;
+
       const extension = getExtension(result.format);
       const objectUrl = URL.createObjectURL(result.blob);
-      const filename = buildExportFilename(image, settings, extension);
+      const filename = buildExportFilename(image, settings, extension, usedNames);
       await downloadBlobUrl(objectUrl, filename);
       totalBytes += result.bytes;
       if (result.tinified) tinifiedCount += 1;
       if (result.encoder === "wasm") wasmCount += 1;
       completed += 1;
+      setDownloadUi({
+        active: true,
+        current: i + 1,
+        total,
+        label: `Downloaded ${completed} of ${total}…`,
+      });
     } catch (error) {
       console.error("Failed to export image:", image.url, error);
+
+      if (isTinifyAuthError(error) || error?.code === "TINYPNG_MISSING_KEY") {
+        stoppedForTinypngAuth = true;
+        const message =
+          error.message ||
+          "TinyPNG API key is invalid or disabled. Change the key under Download & compression, or turn off TinyPNG compression.";
+        showTinypngConfigError(message);
+        break;
+      }
+
       failures.push({ url: image.url, reason: error.message || "Unknown error" });
     }
   }
 
-  downloadBtn.disabled = false;
+  setDownloadUi({ active: false });
+
+  if (stoppedForTinypngAuth) {
+    // Auth message already shown via showTinypngConfigError; note partial progress if any.
+    if (completed > 0) {
+      setStatus(
+        `Stopped: TinyPNG API key is invalid or disabled. ${completed} image${completed === 1 ? "" : "s"} finished before the error. Change the key under Download & compression, or turn off TinyPNG.`,
+        "error"
+      );
+      setSettingsStatus(
+        "TinyPNG API key is invalid or disabled. Change the key, or turn off TinyPNG compression.",
+        "error"
+      );
+    }
+    return;
+  }
 
   const details = [
     completed > 0 ? formatBytes(totalBytes) : null,
@@ -591,6 +835,15 @@ async function downloadSelectedImages() {
   ]
     .filter(Boolean)
     .join(" · ");
+
+  if (state.downloadCancelled) {
+    setStatus(
+      `Cancelled after ${completed} download${completed === 1 ? "" : "s"}${details ? ` · ${details}` : ""}.`,
+      "error",
+      { autoClearMs: 6000 }
+    );
+    return;
+  }
 
   if (failures.length) {
     failedList.hidden = false;
@@ -606,9 +859,19 @@ async function downloadSelectedImages() {
     );
   } else {
     setStatus(
-      `Downloaded ${completed} image${completed === 1 ? "" : "s"}${details ? ` · ${details}` : ""}.`,
-      "success"
+      `Downloaded ${completed} image${completed === 1 ? "" : "s"}${details ? ` · ${details}` : ""}${isDownloadAll && total > 1 ? " (all visible)" : ""}.`,
+      "success",
+      { autoClearMs: 6000 }
     );
+  }
+}
+
+function cancelDownload() {
+  if (!state.isDownloading) return;
+  state.downloadCancelled = true;
+  setStatus("Cancelling after current image…");
+  if (downloadProgressLabel) {
+    downloadProgressLabel.textContent = "Cancelling…";
   }
 }
 
@@ -625,7 +888,7 @@ async function downloadOriginalActive() {
       customName: activeImage.customName || "",
     });
     await downloadAndWait({ url: activeImage.url, filename, saveAs: false });
-    setStatus("Original download started.", "success");
+    setStatus("Original download started.", "success", { autoClearMs: 4000 });
   } catch (error) {
     setStatus(error.message || "Could not download original.", "error");
   }
@@ -636,10 +899,56 @@ async function copyOriginalUrl() {
   if (!activeImage) return;
   try {
     await navigator.clipboard.writeText(activeImage.url);
-    setStatus("Image URL copied.", "success");
+    setStatus("Image URL copied.", "success", { autoClearMs: 3000 });
   } catch {
     setStatus("Could not copy URL.", "error");
   }
+}
+
+function applyEditsToSelected() {
+  const activeImage = getActiveImage();
+  if (!activeImage) {
+    setStatus("Select an image first, then apply its edits to others.", "error", {
+      autoClearMs: 4000,
+    });
+    return;
+  }
+
+  const edits = normalizeEditOptions(readEditsFromControls());
+  const targets = getFilteredImages(controls).filter(
+    (image) => state.selected.has(image.id) && image.id !== activeImage.id
+  );
+
+  // Always keep active image in sync with controls.
+  activeImage.edits = edits;
+
+  if (!targets.length) {
+    if (!state.selected.has(activeImage.id)) {
+      setStatus("Select one or more images to apply these edits to.", "error", {
+        autoClearMs: 4000,
+      });
+      return;
+    }
+    applyPreviewToCard(activeImage);
+    queueSaveImages();
+    setStatus("Edits saved on the active image. Select more images to copy settings.", "success", {
+      autoClearMs: 4500,
+    });
+    return;
+  }
+
+  targets.forEach((image) => {
+    image.edits = normalizeEditOptions(edits);
+    applyPreviewToCard(image);
+  });
+  applyPreviewToCard(activeImage);
+  queueSaveImages();
+  setStatus(
+    `Applied edits to ${targets.length + 1} image${targets.length + 1 === 1 ? "" : "s"} (including active).`,
+    "success",
+    { autoClearMs: 4500 }
+  );
+  refreshSummary();
 }
 
 function bindControls() {
@@ -688,7 +997,7 @@ function bindControls() {
     syncControlsToActiveImage();
     applyPreviewToCard(activeImage);
     queueSaveImages();
-    setStatus("Edits reset for this image.", "success");
+    setStatus("Edits reset for this image.", "success", { autoClearMs: 3000 });
   });
 
   const aspectPreset = document.getElementById("aspectPreset");
@@ -696,7 +1005,12 @@ function bindControls() {
     aspectPreset.addEventListener("change", () => {
       if (state.syncingControls || !getActiveImage()) return;
       const value = aspectPreset.value;
-      if (!value) return;
+      if (!value) {
+        controls.targetWidth.value = "";
+        controls.targetHeight.value = "";
+        updateActiveImageEdits();
+        return;
+      }
       const [w, h] = value.split("x").map(Number);
       if (!w || !h) return;
       controls.targetWidth.value = String(w);
@@ -711,9 +1025,11 @@ function bindControls() {
   document.getElementById("reload").addEventListener("click", () =>
     loadImages({ preserveSelection: true })
   );
-  document.getElementById("downloadAll").addEventListener("click", downloadSelectedImages);
+  downloadBtn?.addEventListener("click", downloadSelectedImages);
+  cancelDownloadBtn?.addEventListener("click", cancelDownload);
   document.getElementById("downloadOriginal").addEventListener("click", downloadOriginalActive);
   document.getElementById("copyOriginal").addEventListener("click", copyOriginalUrl);
+  document.getElementById("applyToSelected")?.addEventListener("click", applyEditsToSelected);
 
   document.getElementById("selectVisible").addEventListener("click", () => {
     getFilteredImages(controls).forEach((image) => state.selected.add(image.id));
@@ -725,26 +1041,38 @@ function bindControls() {
     render();
   });
 
-  tinypngEnabledInput?.addEventListener("change", () => {
-    syncTinypngUi();
-    setSettingsStatus("");
+  document.getElementById("invertVisible")?.addEventListener("click", () => {
+    getFilteredImages(controls).forEach((image) => {
+      if (state.selected.has(image.id)) state.selected.delete(image.id);
+      else state.selected.add(image.id);
+    });
+    render();
   });
 
-  saveSettingsBtn?.addEventListener("click", () => {
-    persistSidebarSettings();
+  document.getElementById("clearFilters")?.addEventListener("click", clearFilters);
+  document.getElementById("emptyClearFilters")?.addEventListener("click", clearFilters);
+
+  tinypngEnabledInput?.addEventListener("change", () => {
+    syncTinypngUi();
+    queueSettingsSave();
   });
+
+  downloadFolderInput?.addEventListener("input", queueSettingsSave);
+  tinypngApiKeyInput?.addEventListener("input", queueSettingsSave);
 
   downloadFolderInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      persistSidebarSettings();
+      clearTimeout(state.settingsSaveTimer);
+      persistSidebarSettings({ quiet: false });
     }
   });
 
   tinypngApiKeyInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      persistSidebarSettings();
+      clearTimeout(state.settingsSaveTimer);
+      persistSidebarSettings({ quiet: false });
     }
   });
 
@@ -752,12 +1080,36 @@ function bindControls() {
     const ids = getFilteredImages(controls)
       .filter((image) => state.selected.has(image.id))
       .map((image) => image.id);
+    if (!ids.length) {
+      setStatus("No selected images to remove.", "error", { autoClearMs: 3000 });
+      return;
+    }
     confirmAndRemove(ids);
+  });
+
+  // Tag chips on cards filter the list.
+  grid.addEventListener("click", (event) => {
+    const tagBtn = event.target.closest("button.tag[data-tag]");
+    if (!tagBtn || !grid.contains(tagBtn)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    filterByTag(tagBtn.dataset.tag || tagBtn.textContent);
   });
 
   document.addEventListener("keydown", (event) => {
     const tag = event.target?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const isField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const meta = event.metaKey || event.ctrlKey;
+
+    // Focus search with /
+    if (!isField && event.key === "/" && !meta && !event.altKey) {
+      event.preventDefault();
+      controls.search?.focus();
+      controls.search?.select?.();
+      return;
+    }
+
+    if (isField) return;
 
     const visible = getFilteredImages(controls);
     const index = visible.findIndex((image) => image.id === state.activeImageId);
@@ -776,16 +1128,32 @@ function bindControls() {
         state.cardElements.get(visible[index - 1].id)?.focus();
       }
     }
+    if (event.key === " " && state.activeImageId) {
+      event.preventDefault();
+      toggleSelect(state.activeImageId);
+      state.cardElements.get(state.activeImageId)?.focus();
+    }
     if ((event.key === "Delete" || event.key === "Backspace") && state.activeImageId) {
       event.preventDefault();
       confirmAndRemove([state.activeImageId]);
+    }
+    if (meta && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      visible.forEach((image) => state.selected.add(image.id));
+      render();
+      setStatus(`Selected ${visible.length} visible image${visible.length === 1 ? "" : "s"}.`, "success", {
+        autoClearMs: 2500,
+      });
+    }
+    if (meta && event.key === "Enter") {
+      event.preventDefault();
+      downloadSelectedImages();
     }
   });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local") {
       if (changes.tinypngEnabled || changes.tinypngApiKey) {
-        // Keep form + export hint in sync when options page (or another tab) saves.
         if (
           document.activeElement !== tinypngEnabledInput &&
           document.activeElement !== tinypngApiKeyInput

@@ -4,6 +4,7 @@ import {
   refreshBadgeFromStorage,
   updateBadgeCount,
 } from "./shared/storage.js";
+import { openGalleryTab } from "./shared/tabs.js";
 
 const MENU_ID = "snapgrab-mark-image";
 
@@ -11,7 +12,7 @@ function setupContextMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "SnapGrab",
+      title: "Add to SnapGrab",
       contexts: ["image"],
     });
   });
@@ -43,10 +44,21 @@ async function handleMark(info, tab) {
         silent: true,
       });
     } catch {
-      // notifications may be blocked by the OS; badge still updates
+      // notifications may be blocked by the OS, badge still updates
     }
   } catch (error) {
     console.error("Failed to mark image:", error);
+    try {
+      await chrome.notifications.create(`snapgrab-mark-error-${Date.now()}`, {
+        type: "basic",
+        iconUrl: chrome.runtime.getURL("images/icon-128.png"),
+        title: "Could not mark image",
+        message: error?.message || "Something went wrong. Try again.",
+        silent: false,
+      });
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -63,6 +75,13 @@ chrome.runtime.onStartup.addListener(async () => {
 // Ensure menus exist if the service worker wakes without install/startup.
 setupContextMenus();
 refreshBadgeFromStorage();
+
+// Toolbar icon opens the gallery window
+chrome.action.onClicked.addListener(() => {
+  openGalleryTab().catch((error) => {
+    console.error("Failed to open gallery:", error);
+  });
+});
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_ID) {
